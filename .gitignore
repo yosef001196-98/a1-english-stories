@@ -1,0 +1,13 @@
+build/
+dist/
+*.apk
+*.keystore
+*.jks
+.gradle/
+local.properties
+tools/jdk/
+tools/android-sdk/
+*.zip
+*.tar.gz
+__pycache__/
+.DS_Store
