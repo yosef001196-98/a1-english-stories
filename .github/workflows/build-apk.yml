@@ -30,7 +30,7 @@ jobs:
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
 
       - name: Build signed APK
-        run: ./build.sh
+        run: bash build.sh
 
       - name: Upload APK as workflow artifact
         uses: actions/upload-artifact@v4
