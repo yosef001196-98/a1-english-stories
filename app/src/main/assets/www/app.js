@@ -149,8 +149,14 @@ $("#repeatSent").onclick = () => { if (speech.story) playSentence(speech.idx || 
 $("#nextSent").onclick = () => { if (speech.story) playSentence(Math.min(speech.story.sentences.length - 1, (speech.idx || 0) + 1)); };
 $("#prevSent").onclick = () => { if (speech.story) playSentence(Math.max(0, (speech.idx || 0) - 1)); };
 
+/* Latin words inside an Arabic sentence need bidi isolation, otherwise the
+   sentence punctuation jumps to the wrong end of the line. */
+const LATIN_RUN = /([A-Za-z][A-Za-z0-9'\u2019\-]*(?:[ .,!?;:]+[A-Za-z0-9'\u2019\-]+)*[.,!?;:]?)/g;
+function bidi(t) { return String(t == null ? "" : t).replace(LATIN_RUN, "\u2066$1\u2069"); }
+function arText(t) { return esc(bidi(t)); }
+
 /* ---------- Small pieces ---------- */
-function line(en, ar) { return `<div class="line"><span class="en">${esc(en)}</span>${ar ? `<span class="ar-shade">${esc(ar)}</span>` : ""}</div>`; }
+function line(en, ar) { return `<div class="line"><span class="en">${esc(en)}</span>${ar ? `<span class="ar-shade">${arText(ar)}</span>` : ""}</div>`; }
 function levelBadge(lv) { return lv ? `<span class="lvl">${esc(lv)}</span>` : ""; }
 function bar(p) { return `<div class="bar"><i style="width:${p}%"></i></div>`; }
 function row(kind, title, sub, tail, onclick) {
@@ -165,7 +171,7 @@ function arabicParagraphs(text, perParagraph) {
   const out = [];
   const n = perParagraph || 2;
   for (let i = 0; i < sentences.length; i += n) out.push(sentences.slice(i, i + n).join(" "));
-  return out.map(p => `<p class="ar-p">${esc(p)}</p>`).join("");
+  return out.map(p => `<p class="ar-p">${arText(p)}</p>`).join("");
 }
 
 /* ---------- Home ---------- */
@@ -189,9 +195,9 @@ function home() {
       <h3>Writing</h3><p>${wWrite} of ${WRITE_TOTAL} sentences right</p>${bar(pct(wWrite, WRITE_TOTAL))}</button>
   </div>
   ${next ? `<h2 class="section">Continue reading</h2>
-  <div class="panel">${row("story", `${esc(next.title)} ${levelBadge(next.level)}`, esc(next.titleAr), "", `openStory('${next.id}')`)}</div>` : ""}
+  <div class="panel">${row("story", `${esc(next.title)} ${levelBadge(next.level)}`, arText(next.titleAr), "", `openStory('${next.id}')`)}</div>` : ""}
   ${nextRule ? `<h2 class="section">Continue grammar</h2>
-  <div class="panel">${row("rule", `${esc(nextRule.title)} ${levelBadge(nextRule.level)}`, esc(nextRule.titleAr), "", `openRule('${nextRule.id}')`)}</div>` : ""}
+  <div class="panel">${row("rule", `${esc(nextRule.title)} ${levelBadge(nextRule.level)}`, arText(nextRule.titleAr), "", `openRule('${nextRule.id}')`)}</div>` : ""}
   <p class="footnote">Progress is saved on this phone.</p>`;
 }
 
@@ -200,7 +206,7 @@ function grammar() {
   const done = doneCount(progress.grammar);
   view.innerHTML = `<p class="lede" style="margin-top:8px">${done} of ${RULES.length} rules learned. The explanation is in Arabic; the examples are English.</p>
   <div class="panel" style="margin-top:16px">${RULES.map(r =>
-    row("rule", `${esc(r.title)} ${levelBadge(r.level)}`, esc(r.titleAr),
+    row("rule", `${esc(r.title)} ${levelBadge(r.level)}`, arText(r.titleAr),
       progress.grammar[r.id] ? "ok" : "", `openRule('${r.id}')`)).join("")}</div>`;
 }
 function openRule(id) {
@@ -210,19 +216,19 @@ function openRule(id) {
   go(() => {
     view.innerHTML = `
     <div class="rulehead"><div class="meta">${icon("rule")}${levelBadge(r.level)}</div>
-      <h1>${esc(r.title)}</h1><span class="ar-shade">${esc(r.titleAr)}</span></div>
+      <h1>${esc(r.title)}</h1><span class="ar-shade">${arText(r.titleAr)}</span></div>
     <h2 class="section ar-h" dir="rtl">الشرح</h2>
     ${arabicParagraphs(r.explanationAr, 2)}
     <h2 class="section ar-h" dir="rtl">إمتى تستخدمه</h2>
     ${arabicParagraphs(r.whenAr, 2)}
     <h2 class="section ar-h" dir="rtl">الشكل</h2>
-    <div class="panel">${(r.form || []).map(f => `<div class="formrow"><span class="k">${esc(f.en)}</span><span class="v">${esc(f.ar)}</span></div>`).join("")}</div>
+    <div class="panel">${(r.form || []).map(f => `<div class="formrow"><span class="k">${esc(f.en)}</span><span class="v">${arText(f.ar)}</span></div>`).join("")}</div>
     <h2 class="section ar-h" dir="rtl">أمثلة</h2>
     <div class="panel">${(r.examples || []).map(e => `<div class="example" onclick="speakOne(${jsq(e.en)})">
       <span class="spk">${icon("speaker", "sm")}</span><div class="grow">${line(e.en, e.ar)}</div></div>`).join("")}</div>
     <h2 class="section ar-h" dir="rtl">أخطاء شائعة</h2>
     <div class="panel">${(r.mistakes || []).map(m => `<div class="mistake"><div class="wrong">${esc(m.wrong)}</div>
-      <div class="right">${esc(m.right)}</div><span class="ar-shade">${esc(m.whyAr)}</span></div>`).join("")}</div>
+      <div class="right">${esc(m.right)}</div><span class="ar-shade">${arText(m.whyAr)}</span></div>`).join("")}</div>
     <div style="margin-top:22px"><button class="btn ${progress.grammar[id] ? "secondary" : ""}" onclick="toggleRule('${id}',this)">
       ${progress.grammar[id] ? "Learned" : "Mark as learned"}</button></div>
     ${related.length ? `<h2 class="section">Stories for this rule</h2><div class="panel">${related.map(storyRow).join("")}</div>` : ""}`;
@@ -255,7 +261,7 @@ function openTopic(id) {
   const ws = (t.words || []).filter(w => lv === "all" || w.level === lv);
   go(() => {
     view.innerHTML = `<h2 class="section">${esc(t.title)} ${levelBadge(t.level)}</h2>
-    <span class="ar-shade" style="text-align:right">${esc(t.titleAr)}</span>
+    <span class="ar-shade" style="text-align:right">${arText(t.titleAr)}</span>
     <p class="lede">${ws.length} words. Tap the word to hear it, tap the sentence to hear the example.</p>
     <div class="wordgrid" style="margin-top:16px">${ws.map(w => {
       const key = t.id + "/" + w.en, known = !!progress.words[key];
@@ -263,8 +269,8 @@ function openTopic(id) {
         <div class="top"><span class="en">${esc(w.en)}</span>
           <button class="spk" onclick="speakOne(${jsq(w.en)})" aria-label="Listen">${icon("speaker", "sm")}</button></div>
         ${w.pos ? `<span class="pos">${esc(w.pos)}</span>` : ""}
-        <span class="ar-shade">${esc(w.ar)}</span>
-        ${w.example ? `<button class="ex" onclick="speakOne(${jsq(w.example.en)})">${esc(w.example.en)}<span class="ar-shade">${esc(w.example.ar)}</span></button>` : ""}
+        <span class="ar-shade">${arText(w.ar)}</span>
+        ${w.example ? `<button class="ex" onclick="speakOne(${jsq(w.example.en)})">${esc(w.example.en)}<span class="ar-shade">${arText(w.example.ar)}</span></button>` : ""}
         <button class="know ${known ? "on" : ""}" onclick="toggleWord('${t.id}',${jsq(w.en)},this)">
           ${known ? icon("check", "sm") + "Known" : "Mark as known"}</button>
       </div>`;
@@ -283,7 +289,7 @@ function toggleWord(topicId, en, btn) {
 /* ---------- Stories ---------- */
 function storyRow(s) {
   return row("story", `${s.number ? s.number + ". " : ""}${esc(s.title)} ${levelBadge(s.level)}`,
-    `<span dir="rtl">${esc(s.titleAr)}</span>` + (s.minutes ? ` <span dir="ltr">· ${s.minutes} min</span>` : ""),
+    `<span dir="rtl">${arText(s.titleAr)}</span>` + (s.minutes ? ` <span dir="ltr">· ${s.minutes} min</span>` : ""),
     progress.stories[s.id] ? "ok" : "", `openStory('${s.id}')`);
 }
 let storyFilter = "all";
@@ -302,7 +308,7 @@ function sentenceHTML(s, i) {
     return `<span class="word" data-start="${start}">${esc(part)}</span>`;
   }).join("");
   return `<div class="sentence" data-i="${i}" onclick="tapSentence(${i})">
-    <span class="en">${words}</span><span class="ar-shade">${esc(s.ar)}</span></div>`;
+    <span class="en">${words}</span><span class="ar-shade">${arText(s.ar)}</span></div>`;
 }
 function tapSentence(i) { if (speech.story) playSentence(i); }
 function openStory(id) {
@@ -314,14 +320,14 @@ function openStory(id) {
     showPlayer(true); setPlayIcon(false);
     view.innerHTML = `
     <div class="rulehead"><div class="meta">${icon("story")}${levelBadge(s.level)}</div>
-      <h1>${esc(s.title)}</h1><span class="ar-shade">${esc(s.titleAr)}</span>
-      ${s.summaryAr ? `<p class="lede">${esc(s.summaryAr)}</p>` : ""}</div>
+      <h1>${esc(s.title)}</h1><span class="ar-shade">${arText(s.titleAr)}</span>
+      ${s.summaryAr ? `<p class="lede">${arText(s.summaryAr)}</p>` : ""}</div>
     ${rules.length ? `<div class="panel" style="margin-top:14px">${rules.map(r =>
-      row("rule", esc(r.title), esc(r.titleAr), "", `openRule('${r.id}')`)).join("")}</div>` : ""}
+      row("rule", esc(r.title), arText(r.titleAr), "", `openRule('${r.id}')`)).join("")}</div>` : ""}
     <p class="small">Press play, or tap any sentence to hear it from there.</p>
     <div id="sentences" style="margin-top:10px">${(s.sentences || []).map(sentenceHTML).join("")}</div>
     <h2 class="section">Key words</h2>
-    <div>${(s.keyWords || []).map(k => `<button class="kw" onclick="speakOne(${jsq(k.en)})">${icon("speaker", "sm")}${esc(k.en)} <span class="ar">${esc(k.ar)}</span></button>`).join("")}</div>
+    <div>${(s.keyWords || []).map(k => `<button class="kw" onclick="speakOne(${jsq(k.en)})">${icon("speaker", "sm")}${esc(k.en)} <span class="ar">${arText(k.ar)}</span></button>`).join("")}</div>
     ${s.question ? `<h2 class="section" id="storyQuestion">Check your understanding</h2>
     <div class="panel" style="padding:16px">${line(s.question.q, s.question.qAr)}
       <div id="qOpts">${(s.question.options || []).map((o, i) => `<button class="opt" onclick="answerStory('${s.id}',${i},this)">${esc(o)}</button>`).join("")}</div>
