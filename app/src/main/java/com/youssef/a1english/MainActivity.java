@@ -3,6 +3,7 @@ package com.youssef.a1english;
 import android.app.Activity;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.media.AudioAttributes;
 import android.os.Build;
 import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
@@ -22,6 +23,10 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private WebView web;
     private TextToSpeech tts;
     private boolean ttsReady = false;
+    private boolean ttsInitDone = false;
+    private String pendingText;
+    private String pendingId;
+    private float pendingRate = 0.82f;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -53,27 +58,44 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
     @Override
     public void onInit(int status) {
-        if (status != TextToSpeech.SUCCESS) return;
+        ttsInitDone = true;
+        if (status != TextToSpeech.SUCCESS) { failPending(); return; }
         int r = tts.setLanguage(Locale.US);
         if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
-            tts.setLanguage(Locale.ENGLISH);
+            r = tts.setLanguage(Locale.ENGLISH);
         }
-        // Pick the best available English voice: highest quality, prefer
-        // offline (not network) so it works without internet.
+        if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
+            // No English voice data on this phone: tell the page instead of
+            // failing silently, so it can explain what to install.
+            failPending();
+            return;
+        }
+        // Pick an installed English voice: offline first (the app works
+        // without internet), then highest quality. Voices whose data is
+        // not installed are skipped; they fail silently when spoken.
         try {
             Set<Voice> voices = tts.getVoices();
             Voice best = null;
             if (voices != null) {
                 for (Voice v : voices) {
                     if (v.getLocale() == null || !"en".equals(v.getLocale().getLanguage())) continue;
+                    if (v.getFeatures() != null && v.getFeatures()
+                            .contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) continue;
                     if (best == null
-                            || v.getQuality() > best.getQuality()
-                            || (v.getQuality() == best.getQuality() && best.isNetworkConnectionRequired() && !v.isNetworkConnectionRequired())) {
+                            || (best.isNetworkConnectionRequired() && !v.isNetworkConnectionRequired())
+                            || (best.isNetworkConnectionRequired() == v.isNetworkConnectionRequired()
+                                    && v.getQuality() > best.getQuality())) {
                         best = v;
                     }
                 }
             }
             if (best != null) tts.setVoice(best);
+        } catch (Exception ignored) { }
+        try {
+            tts.setAudioAttributes(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build());
         } catch (Exception ignored) { }
         tts.setPitch(1.0f);
         tts.setSpeechRate(0.82f);
@@ -88,6 +110,31 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             }
         });
         ttsReady = true;
+        if (pendingText != null) {
+            String text = pendingText, id = pendingId;
+            float rate = pendingRate;
+            pendingText = null;
+            pendingId = null;
+            speakNow(text, id, rate);
+        }
+    }
+
+    private void failPending() {
+        if (pendingId != null) {
+            callJs("window.onTtsError&&window.onTtsError('" + pendingId + "')");
+        }
+        pendingText = null;
+        pendingId = null;
+    }
+
+    private void speakNow(final String text, final String id, final float rate) {
+        tts.setSpeechRate(Math.max(0.4f, Math.min(1.4f, rate)));
+        HashMap<String, String> params = new HashMap<>();
+        params.put(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, id);
+        int res = tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, id);
+        if (res == TextToSpeech.ERROR) {
+            callJs("window.onTtsError&&window.onTtsError('" + id + "')");
+        }
     }
 
     private void callJs(final String js) {
@@ -98,20 +145,29 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         @JavascriptInterface
         public void speak(final String text, final String id, final float rate) {
             runOnUiThread(() -> {
-                if (tts == null) { callJs("window.onTtsDone&&window.onTtsDone('" + id + "')"); return; }
-                tts.setSpeechRate(Math.max(0.4f, Math.min(1.4f, rate)));
-                HashMap<String, String> params = new HashMap<>();
-                params.put(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, id);
-                int res = tts.speak(text, TextToSpeech.QUEUE_FLUSH, params);
-                if (res == TextToSpeech.ERROR) {
-                    callJs("window.onTtsDone&&window.onTtsDone('" + id + "')");
+                if (!ttsInitDone) {
+                    // Engine still starting: remember the latest request and
+                    // speak it from onInit instead of dropping it.
+                    pendingText = text;
+                    pendingId = id;
+                    pendingRate = rate;
+                    return;
                 }
+                if (!ttsReady || tts == null) {
+                    callJs("window.onTtsError&&window.onTtsError('" + id + "')");
+                    return;
+                }
+                speakNow(text, id, rate);
             });
         }
 
         @JavascriptInterface
         public void stop() {
-            runOnUiThread(() -> { if (tts != null) tts.stop(); });
+            runOnUiThread(() -> {
+                pendingText = null;
+                pendingId = null;
+                if (tts != null) tts.stop();
+            });
         }
 
         @JavascriptInterface

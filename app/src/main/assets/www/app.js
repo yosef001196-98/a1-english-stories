@@ -49,6 +49,7 @@ function playSentence(i){
   if(i>=st.sentences.length){finishStory();return;}
   speech.idx=i;speech.playing=true;speech.paused=false;speech.wordIdx=-1;
   $("#playBtn").textContent="⏸";document.body.classList.add("playing");
+  $("#playerHint").textContent="Tap any sentence to hear it from there.";
   document.querySelectorAll(".sentence").forEach((e,j)=>e.classList.toggle("active",j===i));
   document.querySelectorAll(".word.on").forEach(e=>e.classList.remove("on"));
   const el=document.querySelector(`.sentence[data-i="${i}"]`);
@@ -75,6 +76,11 @@ window.onTtsDone=function(id){
   if(+id!==speech.utter||!speech.playing||speech.paused)return;
   clearInterval(speech.timer);
   setTimeout(()=>{if(speech.playing&&!speech.paused)playSentence(speech.idx+1);},260);
+};
+window.onTtsError=function(id){
+  if(+id!==speech.utter)return;
+  stopSpeech();
+  $("#playerHint").textContent="No English voice found on this phone. Install English (US) voice data in Settings, then reopen the app.";
 };
 function finishStory(){
   const st=speech.story;stopSpeech();
