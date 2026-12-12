@@ -129,8 +129,8 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
     private void speakNow(final String text, final String id, final float rate) {
         tts.setSpeechRate(Math.max(0.4f, Math.min(1.4f, rate)));
-        HashMap<String, String> params = new HashMap<>();
-        params.put(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, id);
+        Bundle params = new Bundle();
+        params.putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, id);
         int res = tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, id);
         if (res == TextToSpeech.ERROR) {
             callJs("window.onTtsError&&window.onTtsError('" + id + "')");
