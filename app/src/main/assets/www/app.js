@@ -1,8 +1,8 @@
 "use strict";
 /* A1 English Stories — app shell.
-   Reads three data files (data/grammar.js, data/words.js, data/stories.js).
-   No content lives in this file: adding a rule, word or story means editing
-   those files only. */
+   Content lives in three data files (data/grammar.js, data/words.js,
+   data/stories.js); icons live in icons.js as bundled SVGs. Nothing visual
+   depends on the phone's fonts. */
 const G = window.A1_GRAMMAR || { rules: [] };
 const W = window.A1_WORDS || { topics: [] };
 const S = window.A1_STORIES || { stories: [] };
@@ -11,10 +11,10 @@ const TOPICS = W.topics || [];
 const STORIES = S.stories || [];
 const ALL_WORDS = TOPICS.flatMap(t => (t.words || []).map(w => Object.assign({ topic: t }, w)));
 const LEVELS = [...new Set([...RULES, ...TOPICS, ...STORIES, ...ALL_WORDS].map(x => x.level).filter(Boolean))].sort();
+const WRITE_TOTAL = itemsDictation().length + itemsTranslation().length + itemsWordOrder().length;
 
 const $ = s => document.querySelector(s), view = $("#view");
 const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-/* A JS string safe to drop inside a double-quoted onclick attribute. */
 const jsq = s => esc(JSON.stringify(String(s == null ? "" : s)));
 
 /* ---------- Progress on the device ---------- */
@@ -24,34 +24,42 @@ let progress = (() => {
   catch (e) { return { grammar: {}, stories: {}, words: {}, lastStory: null, lastRule: null, level: "all" }; }
 })();
 function save() { try { localStorage.setItem(PKEY, JSON.stringify(progress)); } catch (e) {} }
-const WRITE_TOTAL = itemsDictation().length + itemsTranslation().length + itemsWordOrder().length;
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 const doneCount = o => Object.keys(o).filter(k => o[k]).length;
 
 /* ---------- Navigation ---------- */
 let nav = "home", stack = [];
-function setNav(n) { nav = n; document.querySelectorAll("#bottomnav button").forEach(b => b.classList.toggle("on", b.dataset.nav === n)); }
+function setTitle(t) { $("#screenTitle").textContent = t; }
+function setNav(n) {
+  nav = n;
+  document.querySelectorAll("#bottomnav button").forEach(b => b.classList.toggle("on", b.dataset.nav === n));
+}
 function showPlayer(on) {
   $("#player").classList.toggle("hidden", !on);
   document.body.classList.toggle("playing", !!on);
   if (!on) speech.story = null;
 }
-function go(fn, navName) {
+function go(fn, navName, title) {
   stopSpeech(); stack.push(fn); fn(); if (navName) setNav(navName);
+  if (title) setTitle(title);
   $("#backBtn").classList.toggle("hidden", stack.length <= 1);
   if (navName !== "stories") showPlayer(false);
   window.scrollTo(0, 0);
 }
-function reset(fn, navName) {
+function reset(fn, navName, title) {
   stopSpeech(); stack = [fn]; fn(); setNav(navName);
+  if (title) setTitle(title);
   $("#backBtn").classList.add("hidden"); showPlayer(false); window.scrollTo(0, 0);
 }
 $("#backBtn").onclick = () => {
-  stopSpeech(); if (stack.length > 1) stack.pop(); stack[stack.length - 1]();
+  stopSpeech(); if (stack.length > 1) stack.pop();
+  stack[stack.length - 1]();
   $("#backBtn").classList.toggle("hidden", stack.length <= 1); window.scrollTo(0, 0);
 };
+const SCREENS = { home: "A1 English", grammar: "Grammar", words: "Words", stories: "Stories", writing: "Writing" };
 document.querySelectorAll("#bottomnav button").forEach(b => b.onclick = () => {
-  const n = b.dataset.nav; reset({ home, grammar, words, stories, writing }[n], n);
+  const n = b.dataset.nav;
+  reset({ home, grammar, words, stories, writing }[n], n, SCREENS[n]);
 });
 window.appBack = function () { if (stack.length > 1) { $("#backBtn").click(); return true; } return false; };
 
@@ -72,11 +80,12 @@ function speakRaw(text, id) {
     speechSynthesis.speak(u);
   } else { setTimeout(() => window.onTtsDone(String(id)), 700); }
 }
+function setPlayIcon(playing) { $("#playBtn").innerHTML = icon(playing ? "pause" : "play", "lg"); }
 function stopSpeech() {
   speech.playing = false; speech.paused = false; clearInterval(speech.timer);
   if (window.Android && Android.stop) Android.stop();
   if (window.speechSynthesis) speechSynthesis.cancel();
-  $("#playBtn").textContent = "▶";
+  setPlayIcon(false);
   document.querySelectorAll(".sentence.active").forEach(e => e.classList.remove("active"));
   document.querySelectorAll(".word.on").forEach(e => e.classList.remove("on"));
 }
@@ -91,7 +100,7 @@ function playSentence(i) {
   const st = speech.story; if (!st) return;
   if (i >= st.sentences.length) { finishStory(); return; }
   speech.idx = i; speech.playing = true; speech.paused = false; speech.wordIdx = -1;
-  $("#playBtn").textContent = "⏸";
+  setPlayIcon(true);
   $("#playerHint").textContent = "Tap any sentence to hear it from there.";
   document.querySelectorAll(".sentence").forEach((e, j) => e.classList.toggle("active", j === i));
   document.querySelectorAll(".word.on").forEach(e => e.classList.remove("on"));
@@ -116,12 +125,12 @@ window.onTtsRange = function (id, start) {
 window.onTtsDone = function (id) {
   if (+id !== speech.utter || !speech.playing || speech.paused) return;
   clearInterval(speech.timer);
-  setTimeout(() => { if (speech.playing && !speech.paused) playSentence(speech.idx + 1); }, 260);
+  setTimeout(() => { if (speech.playing && !speech.paused) playSentence(speech.idx + 1); }, 240);
 };
 window.onTtsError = function (id) {
   if (+id !== speech.utter) return;
   stopSpeech();
-  $("#playerHint").textContent = "No English voice found on this phone. Install English (US) voice data in Settings, then reopen the app.";
+  $("#playerHint").textContent = "No English voice on this phone. Install English (US) voice data in Settings, then reopen the app.";
 };
 function finishStory() {
   const st = speech.story; stopSpeech();
@@ -133,7 +142,7 @@ $("#playBtn").onclick = () => {
   if (speech.playing && !speech.paused) {
     speech.paused = true; speech.playing = false; clearInterval(speech.timer);
     if (window.Android && Android.stop) Android.stop(); if (window.speechSynthesis) speechSynthesis.cancel();
-    $("#playBtn").textContent = "▶";
+    setPlayIcon(false);
   } else { playSentence(speech.idx || 0); }
 };
 $("#repeatSent").onclick = () => { if (speech.story) playSentence(speech.idx || 0); };
@@ -141,61 +150,58 @@ $("#nextSent").onclick = () => { if (speech.story) playSentence(Math.min(speech.
 $("#prevSent").onclick = () => { if (speech.story) playSentence(Math.max(0, (speech.idx || 0) - 1)); };
 
 /* ---------- Small pieces ---------- */
-function line(en, ar) { return `<div class="line"><span class="en">${esc(en)}</span><span class="ar-shade">${esc(ar)}</span></div>`; }
+function line(en, ar) { return `<div class="line"><span class="en">${esc(en)}</span>${ar ? `<span class="ar-shade">${esc(ar)}</span>` : ""}</div>`; }
 function levelBadge(lv) { return lv ? `<span class="lvl">${esc(lv)}</span>` : ""; }
-function sampleMark(o) { return o && o.sample ? '<span class="sample">sample</span>' : ""; }
 function bar(p) { return `<div class="bar"><i style="width:${p}%"></i></div>`; }
-function isSample() { return !!(G.meta && G.meta.sample) || !!(W.meta && W.meta.sample) || !!(S.meta && S.meta.sample); }
-function sampleNote() {
-  return isSample() ? '<p class="sample-note">Sample content is loaded. The full A1 set goes into the three data files.</p>' : "";
+function row(kind, title, sub, tail, onclick) {
+  return `<div class="row" onclick="${onclick}">
+    <div class="glyph">${icon(kind)}</div>
+    <div class="grow"><h3>${title}</h3>${sub ? `<p>${sub}</p>` : ""}</div>
+    <div class="tail${tail === "ok" ? " ok" : ""}">${tail === "ok" ? icon("check", "sm") : icon("forward", "sm")}</div></div>`;
 }
-function sectionProgress(title, sub, done, total) {
-  const p = pct(done, total);
-  return `<div class="card"><div class="progresswrap">
-    <div class="ring" style="--p:${p}"><div>${p}%</div></div>
-    <div style="flex:1"><b>${esc(title)}</b><p class="small">${esc(sub)}</p>${bar(p)}
-    <p class="small">${done} of ${total} done</p></div></div></div>`;
+/* Arabic explanation arrives as one string; split it into readable paragraphs. */
+function arabicParagraphs(text, perParagraph) {
+  const sentences = String(text || "").split(/(?<=[.!؟])\s+/).filter(Boolean);
+  const out = [];
+  const n = perParagraph || 2;
+  for (let i = 0; i < sentences.length; i += n) out.push(sentences.slice(i, i + n).join(" "));
+  return out.map(p => `<p class="ar-p">${esc(p)}</p>`).join("");
 }
 
 /* ---------- Home ---------- */
 function home() {
   const gDone = doneCount(progress.grammar), sDone = doneCount(progress.stories), wDone = doneCount(progress.words);
+  const wWrite = Math.min(Object.keys(wstore).length, WRITE_TOTAL);
   const next = STORIES.find(s => s.id === progress.lastStory) || STORIES[0];
   const nextRule = RULES.find(r => !progress.grammar[r.id]) || RULES[0];
   view.innerHTML = `
-  <section class="hero"><h1>Hello, Youssef 👋</h1>
+  <section class="hero"><h1>Hello, Youssef</h1>
   <p>Four sections: the rules, the words, stories that use both, and writing practice.</p>
   <span class="ar-shade">أربع أقسام: القواعد، الكلمات، القصص اللي بتستخدمهم، والكتابة.</span></section>
-  ${sampleNote()}
   <div class="grid">
-    <div class="card tap" onclick="go(grammar,'grammar')"><div class="bigicon">🎓</div><h3>Grammar</h3>
-      <p>${gDone} of ${RULES.length} rules learned</p>${bar(pct(gDone, RULES.length))}</div>
-    <div class="card tap" onclick="go(words,'words')"><div class="bigicon">🔤</div><h3>Words</h3>
-      <p>${wDone} of ${ALL_WORDS.length} words known</p>${bar(pct(wDone, ALL_WORDS.length))}</div>
-    <div class="card tap" onclick="go(stories,'stories')"><div class="bigicon">📖</div><h3>Stories</h3>
-      <p>${sDone} of ${STORIES.length} stories read</p>${bar(pct(sDone, STORIES.length))}</div>
-    <div class="card tap" onclick="go(writing,'writing')"><div class="bigicon">✍️</div><h3>Writing</h3>
-      <p>Dictation and translation</p>${bar(pct(Math.min(Object.keys(wstore).length, WRITE_TOTAL), WRITE_TOTAL))}</div>
+    <button class="tile" onclick="go(grammar,'grammar','Grammar')"><span class="glyph">${icon("rule")}</span>
+      <h3>Grammar</h3><p>${gDone} of ${RULES.length} rules learned</p>${bar(pct(gDone, RULES.length))}</button>
+    <button class="tile" onclick="go(words,'words','Words')"><span class="glyph">${icon("word")}</span>
+      <h3>Words</h3><p>${wDone} of ${ALL_WORDS.length} words known</p>${bar(pct(wDone, ALL_WORDS.length))}</button>
+    <button class="tile" onclick="go(stories,'stories','Stories')"><span class="glyph">${icon("story")}</span>
+      <h3>Stories</h3><p>${sDone} of ${STORIES.length} stories read</p>${bar(pct(sDone, STORIES.length))}</button>
+    <button class="tile" onclick="go(writing,'writing','Writing')"><span class="glyph">${icon("write")}</span>
+      <h3>Writing</h3><p>${wWrite} of ${WRITE_TOTAL} sentences right</p>${bar(pct(wWrite, WRITE_TOTAL))}</button>
   </div>
   ${next ? `<h2 class="section">Continue reading</h2>
-  <div class="rowcard" onclick="openStory('${next.id}')">
-    <div class="avatar">${next.icon || "📖"}</div>
-    <div class="grow"><h3>${esc(next.title)} ${levelBadge(next.level)}</h3><p>${esc(next.titleAr)}</p></div>
-    <div class="continue-arrow">›</div></div>` : ""}
-`;
+  <div class="panel">${row("story", `${esc(next.title)} ${levelBadge(next.level)}`, esc(next.titleAr), "", `openStory('${next.id}')`)}</div>` : ""}
+  ${nextRule ? `<h2 class="section">Continue grammar</h2>
+  <div class="panel">${row("rule", `${esc(nextRule.title)} ${levelBadge(nextRule.level)}`, esc(nextRule.titleAr), "", `openRule('${nextRule.id}')`)}</div>` : ""}
+  <p class="footnote">Progress is saved on this phone.</p>`;
 }
 
 /* ---------- Grammar ---------- */
 function grammar() {
   const done = doneCount(progress.grammar);
-  view.innerHTML = `<h2 class="section" style="margin-top:2px">Grammar 🎓</h2>
-  <p class="small">${done} of ${RULES.length} rules learned. The explanation is in Arabic; the examples are English.</p>
-  ${sampleNote()}
-  <div class="list">${RULES.map(r => `
-    <div class="rowcard" onclick="openRule('${r.id}')">
-      <div class="avatar">${progress.grammar[r.id] ? "✓" : "🎓"}</div>
-      <div class="grow"><h3>${esc(r.title)} ${levelBadge(r.level)}</h3><p>${esc(r.titleAr)}</p></div>
-      <div class="${progress.grammar[r.id] ? "done" : ""}">${progress.grammar[r.id] ? "✓" : "›"}</div></div>`).join("")}</div>`;
+  view.innerHTML = `<p class="lede" style="margin-top:8px">${done} of ${RULES.length} rules learned. The explanation is in Arabic; the examples are English.</p>
+  <div class="panel" style="margin-top:16px">${RULES.map(r =>
+    row("rule", `${esc(r.title)} ${levelBadge(r.level)}`, esc(r.titleAr),
+      progress.grammar[r.id] ? "ok" : "", `openRule('${r.id}')`)).join("")}</div>`;
 }
 function openRule(id) {
   const r = RULES.find(x => x.id === id); if (!r) return;
@@ -203,46 +209,43 @@ function openRule(id) {
   const related = STORIES.filter(s => (s.grammarIds || []).includes(id));
   go(() => {
     view.innerHTML = `
-    <div class="rulebox"><div class="bigicon">🎓</div>
-      <h2 style="margin:6px 0">${esc(r.title)} ${levelBadge(r.level)}</h2>
-      <p class="small" style="margin:0">${esc(r.titleAr)}</p>${sampleMark(r)}</div>
+    <div class="rulehead"><div class="meta">${icon("rule")}${levelBadge(r.level)}</div>
+      <h1>${esc(r.title)}</h1><span class="ar-shade">${esc(r.titleAr)}</span></div>
     <h2 class="section ar-h" dir="rtl">الشرح</h2>
-    <p class="ar-body">${esc(r.explanationAr)}</p>
+    ${arabicParagraphs(r.explanationAr, 2)}
     <h2 class="section ar-h" dir="rtl">إمتى تستخدمه</h2>
-    <p class="ar-body">${esc(r.whenAr)}</p>
+    ${arabicParagraphs(r.whenAr, 2)}
     <h2 class="section ar-h" dir="rtl">الشكل</h2>
-    ${(r.form || []).map(f => `<div class="formline">${line(f.en, f.ar)}</div>`).join("")}
+    <div class="panel">${(r.form || []).map(f => `<div class="formrow"><span class="k">${esc(f.en)}</span><span class="v">${esc(f.ar)}</span></div>`).join("")}</div>
     <h2 class="section ar-h" dir="rtl">أمثلة</h2>
-    <div class="list">${(r.examples || []).map(e => `<div class="example" onclick="speakOne(${jsq(e.en)})">
-      <span class="speaker">🔊</span><div class="grow">${line(e.en, e.ar)}</div></div>`).join("")}</div>
+    <div class="panel">${(r.examples || []).map(e => `<div class="example" onclick="speakOne(${jsq(e.en)})">
+      <span class="spk">${icon("speaker", "sm")}</span><div class="grow">${line(e.en, e.ar)}</div></div>`).join("")}</div>
     <h2 class="section ar-h" dir="rtl">أخطاء شائعة</h2>
-    ${(r.mistakes || []).map(m => `<div class="mistake"><div class="wrong">${esc(m.wrong)}</div>
-      <div class="right">${esc(m.right)}</div><p class="ar-shade">${esc(m.whyAr)}</p></div>`).join("")}
-    <div style="margin-top:24px"><button class="btn ${progress.grammar[id] ? "secondary" : ""}" onclick="toggleRule('${id}',this)">
-      ${progress.grammar[id] ? "✓ Learned" : "Mark as learned"}</button></div>
-    ${related.length ? `<h2 class="section">Stories for this rule 📖</h2><div class="list">${related.map(storyRow).join("")}</div>` : ""}`;
-  }, "grammar");
+    <div class="panel">${(r.mistakes || []).map(m => `<div class="mistake"><div class="wrong">${esc(m.wrong)}</div>
+      <div class="right">${esc(m.right)}</div><span class="ar-shade">${esc(m.whyAr)}</span></div>`).join("")}</div>
+    <div style="margin-top:22px"><button class="btn ${progress.grammar[id] ? "secondary" : ""}" onclick="toggleRule('${id}',this)">
+      ${progress.grammar[id] ? "Learned" : "Mark as learned"}</button></div>
+    ${related.length ? `<h2 class="section">Stories for this rule</h2><div class="panel">${related.map(storyRow).join("")}</div>` : ""}`;
+  }, "grammar", "Grammar");
 }
 function toggleRule(id, btn) {
   progress.grammar[id] = !progress.grammar[id]; save();
   btn.className = "btn " + (progress.grammar[id] ? "secondary" : "");
-  btn.textContent = progress.grammar[id] ? "✓ Learned" : "Mark as learned";
+  btn.textContent = progress.grammar[id] ? "Learned" : "Mark as learned";
 }
 
 /* ---------- Word bank ---------- */
 function words() {
   const lv = progress.level || "all";
   const list = TOPICS.filter(t => lv === "all" || t.level === lv || (t.words || []).some(w => w.level === lv));
-  view.innerHTML = `<h2 class="section" style="margin-top:2px">Word bank 🔤</h2>
-  <p class="small">${doneCount(progress.words)} of ${ALL_WORDS.length} words known. Tap a word to hear it, then mark it when it stays in your head.</p>
-  ${sampleNote()}
-  <div class="chips"><button class="chip ${lv === "all" ? "on" : ""}" onclick="setLevel('all')">All levels</button>
+  view.innerHTML = `<p class="lede" style="margin-top:8px">${doneCount(progress.words)} of ${ALL_WORDS.length} words known. Tap a word to hear it, then mark it when it stays in your head.</p>
+  <div class="chips" style="margin-top:16px"><button class="chip ${lv === "all" ? "on" : ""}" onclick="setLevel('all')">All levels</button>
   ${LEVELS.map(l => `<button class="chip ${lv === l ? "on" : ""}" onclick="setLevel('${l}')">${esc(l)}</button>`).join("")}</div>
   <div class="grid">${list.map(t => {
       const ws = (t.words || []).filter(w => lv === "all" || w.level === lv);
       const known = ws.filter(w => progress.words[t.id + "/" + w.en]).length;
-      return `<div class="card tap" onclick="openTopic('${t.id}')"><div class="bigicon">${t.icon || "🔤"}</div>
-        <h3>${esc(t.title)} ${levelBadge(t.level)}</h3><p>${known} / ${ws.length} known</p>${bar(pct(known, ws.length))}</div>`;
+      return `<button class="tile" onclick="openTopic('${t.id}')"><span class="glyph">${icon("word")}</span>
+        <h3>${esc(t.title)} ${levelBadge(t.level)}</h3><p>${known} of ${ws.length} known</p>${bar(pct(known, ws.length))}</button>`;
     }).join("")}</div>`;
 }
 function setLevel(l) { progress.level = l; save(); words(); }
@@ -251,45 +254,44 @@ function openTopic(id) {
   const lv = progress.level || "all";
   const ws = (t.words || []).filter(w => lv === "all" || w.level === lv);
   go(() => {
-    view.innerHTML = `<h2 class="section" style="margin-top:2px">${t.icon || "🔤"} ${esc(t.title)} ${levelBadge(t.level)}</h2>
+    view.innerHTML = `<h2 class="section">${esc(t.title)} ${levelBadge(t.level)}</h2>
     <span class="ar-shade" style="text-align:right">${esc(t.titleAr)}</span>
-    <p class="small">${ws.length} words. Tap the word to hear it, tap the sentence to hear the example.</p>
-    <div class="wordgrid">${ws.map(w => {
+    <p class="lede">${ws.length} words. Tap the word to hear it, tap the sentence to hear the example.</p>
+    <div class="wordgrid" style="margin-top:16px">${ws.map(w => {
       const key = t.id + "/" + w.en, known = !!progress.words[key];
       return `<div class="wordcard">
-        <button class="speaker" onclick="speakOne(${jsq(w.en)})" aria-label="Listen">🔊</button>
-        <div class="en">${esc(w.en)} ${known ? '<span class="done">✓</span>' : ""}</div>
-        <span class="ar-shade">${esc(w.ar)}${w.pos ? " · " + esc(w.pos) : ""}</span>
+        <div class="top"><span class="en">${esc(w.en)}</span>
+          <button class="spk" onclick="speakOne(${jsq(w.en)})" aria-label="Listen">${icon("speaker", "sm")}</button></div>
+        ${w.pos ? `<span class="pos">${esc(w.pos)}</span>` : ""}
+        <span class="ar-shade">${esc(w.ar)}</span>
         ${w.example ? `<button class="ex" onclick="speakOne(${jsq(w.example.en)})">${esc(w.example.en)}<span class="ar-shade">${esc(w.example.ar)}</span></button>` : ""}
-        <button class="know ${known ? "on" : ""}" onclick="toggleWord('${t.id}',${jsq(w.en)},this)">${known ? "✓ Known" : "Mark as known"}</button>
+        <button class="know ${known ? "on" : ""}" onclick="toggleWord('${t.id}',${jsq(w.en)},this)">
+          ${known ? icon("check", "sm") + "Known" : "Mark as known"}</button>
       </div>`;
-    }).join("")}</div>`;
-  }, "words");
+    }).join("")}</div>
+    <p class="footnote">Wrong spelling or meaning? Practice these words in Writing.</p>`;
+  }, "words", "Words");
 }
 function toggleWord(topicId, en, btn) {
   const key = topicId + "/" + en, on = !progress.words[key];
-  progress.words[key] = on; if (!on) delete progress.words[key];
-  save(); btn.classList.toggle("on", on); btn.textContent = on ? "✓ Known" : "Mark as known";
-  const card = btn.closest(".wordcard"), en_el = card && card.querySelector(".en");
-  if (en_el) en_el.innerHTML = esc(en) + (on ? ' <span class="done">✓</span>' : "");
+  if (on) progress.words[key] = true; else delete progress.words[key];
+  save();
+  btn.classList.toggle("on", on);
+  btn.innerHTML = on ? icon("check", "sm") + "Known" : "Mark as known";
 }
 
 /* ---------- Stories ---------- */
 function storyRow(s) {
-  return `<div class="rowcard" onclick="openStory('${s.id}')">
-    <div class="avatar">${s.icon || "📖"}</div>
-    <div class="grow"><h3>${s.number ? s.number + ". " : ""}${esc(s.title)} ${levelBadge(s.level)}</h3><p>${esc(s.titleAr)}</p>
-    ${s.minutes ? `<span class="badge">${s.minutes} min</span>` : ""}</div>
-    <div class="${progress.stories[s.id] ? "done" : ""}">${progress.stories[s.id] ? "✓" : "›"}</div></div>`;
+  return row("story", `${s.number ? s.number + ". " : ""}${esc(s.title)} ${levelBadge(s.level)}`,
+    `<span dir="rtl">${esc(s.titleAr)}</span>` + (s.minutes ? ` <span dir="ltr">· ${s.minutes} min</span>` : ""),
+    progress.stories[s.id] ? "ok" : "", `openStory('${s.id}')`);
 }
 let storyFilter = "all";
 function stories() {
-  view.innerHTML = `<h2 class="section" style="margin-top:2px">Stories 📖</h2>
-  <p class="small">${doneCount(progress.stories)} of ${STORIES.length} read. Press play and follow the highlight.</p>
-  ${sampleNote()}
-  <div class="chips"><button class="chip ${storyFilter === "all" ? "on" : ""}" onclick="setStoryLevel('all')">All levels</button>
+  view.innerHTML = `<p class="lede" style="margin-top:8px">${doneCount(progress.stories)} of ${STORIES.length} read. Press play and follow the highlight.</p>
+  <div class="chips" style="margin-top:16px"><button class="chip ${storyFilter === "all" ? "on" : ""}" onclick="setStoryLevel('all')">All levels</button>
   ${LEVELS.map(l => `<button class="chip ${storyFilter === l ? "on" : ""}" onclick="setStoryLevel('${l}')">${esc(l)}</button>`).join("")}</div>
-  <div class="list">${STORIES.filter(s => storyFilter === "all" || s.level === storyFilter).map(storyRow).join("")}</div>`;
+  <div class="panel">${STORIES.filter(s => storyFilter === "all" || s.level === storyFilter).map(storyRow).join("")}</div>`;
 }
 function setStoryLevel(l) { storyFilter = l; stories(); }
 function sentenceHTML(s, i) {
@@ -309,33 +311,32 @@ function openStory(id) {
   progress.lastStory = id; save();
   go(() => {
     speech.story = s; speech.idx = 0;
-    showPlayer(true);
+    showPlayer(true); setPlayIcon(false);
     view.innerHTML = `
-    <div class="hero"><div class="bigicon">${s.icon || "📖"}</div>
-      <h1>${esc(s.title)} ${levelBadge(s.level)}</h1>
-      <span class="ar-shade">${esc(s.titleAr)}</span>
-      <p style="margin-top:10px">${esc(s.summaryAr || "")}</p>${sampleMark(s)}</div>
-    ${rules.length ? `<div class="rulebox" style="margin-top:14px"><b>🎓 Rules in this story</b>
-      ${rules.map(r => `<div class="formline" style="cursor:pointer" onclick="openRule('${r.id}')">${line(r.title, r.titleAr)}</div>`).join("")}</div>` : ""}
-    <p class="small">▶ Press play, or tap any sentence to hear it from there.</p>
-    <div id="sentences">${(s.sentences || []).map(sentenceHTML).join("")}</div>
-    <h2 class="section">Key words 🔊</h2>
-    <div>${(s.keyWords || []).map(k => `<button class="kw" onclick="speakOne(${jsq(k.en)})">🔊 ${esc(k.en)} <span class="ar">${esc(k.ar)}</span></button>`).join("")}</div>
-    ${s.question ? `<h2 class="section" id="storyQuestion">Check your understanding ✅</h2>
-    <div class="card">${line(s.question.q, s.question.qAr)}
+    <div class="rulehead"><div class="meta">${icon("story")}${levelBadge(s.level)}</div>
+      <h1>${esc(s.title)}</h1><span class="ar-shade">${esc(s.titleAr)}</span>
+      ${s.summaryAr ? `<p class="lede">${esc(s.summaryAr)}</p>` : ""}</div>
+    ${rules.length ? `<div class="panel" style="margin-top:14px">${rules.map(r =>
+      row("rule", esc(r.title), esc(r.titleAr), "", `openRule('${r.id}')`)).join("")}</div>` : ""}
+    <p class="small">Press play, or tap any sentence to hear it from there.</p>
+    <div id="sentences" style="margin-top:10px">${(s.sentences || []).map(sentenceHTML).join("")}</div>
+    <h2 class="section">Key words</h2>
+    <div>${(s.keyWords || []).map(k => `<button class="kw" onclick="speakOne(${jsq(k.en)})">${icon("speaker", "sm")}${esc(k.en)} <span class="ar">${esc(k.ar)}</span></button>`).join("")}</div>
+    ${s.question ? `<h2 class="section" id="storyQuestion">Check your understanding</h2>
+    <div class="panel" style="padding:16px">${line(s.question.q, s.question.qAr)}
       <div id="qOpts">${(s.question.options || []).map((o, i) => `<button class="opt" onclick="answerStory('${s.id}',${i},this)">${esc(o)}</button>`).join("")}</div>
       <div id="qFeed" class="feedback"></div></div>` : ""}
-    <div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap">
+    <div style="display:flex;gap:10px;margin-top:20px;flex-wrap:wrap">
       ${storyNeighbour(s, -1)}${storyNeighbour(s, 1)}
     </div>`;
-  }, "stories");
+  }, "stories", "Stories");
 }
 function storyNeighbour(s, d) {
   const i = STORIES.indexOf(s), t = STORIES[i + d];
   if (!t) return "";
   return d < 0
-    ? `<button class="btn secondary" onclick="openStory('${t.id}')">← ${esc(t.title)}</button>`
-    : `<button class="btn" onclick="openStory('${t.id}')">${esc(t.title)} →</button>`;
+    ? `<button class="btn secondary" onclick="openStory('${t.id}')">${icon("back", "sm")}${esc(t.title)}</button>`
+    : `<button class="btn" onclick="openStory('${t.id}')">${esc(t.title)}${icon("forward", "sm")}</button>`;
 }
 function answerStory(id, i, btn) {
   const s = STORIES.find(x => x.id === id), ok = i === s.question.answer;
@@ -343,8 +344,8 @@ function answerStory(id, i, btn) {
     b.classList.toggle("correct", j === s.question.answer);
     if (j === i && !ok) b.classList.add("wrong"); b.disabled = true;
   });
-  $("#qFeed").innerHTML = ok ? "🎉 Correct! Great reading." : "💪 Good try! Listen again and look at the green answer.";
+  $("#qFeed").innerHTML = ok ? "Correct. Well read." : "Not this one. Listen again and look at the green answer.";
   if (ok) { progress.stories[id] = true; save(); }
 }
 
-reset(home, "home");
+reset(home, "home", SCREENS.home);

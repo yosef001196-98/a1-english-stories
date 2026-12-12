@@ -4,23 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#faf8f4">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#191817">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f5f1">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141312">
 <title>A1 English Stories</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header id="appbar">
-  <button id="backBtn" class="iconbtn hidden" aria-label="Back">←</button>
-  <div class="brand"><span class="logo">📚</span><div><div id="appTitle">A1 English Stories</div><div id="appSub">Read • Listen • Write</div></div></div>
+  <button id="backBtn" class="hidden" aria-label="Back" data-icon="back"></button>
+  <div id="screenTitle">A1 English</div>
 </header>
 <main id="view"></main>
 <div id="player" class="hidden">
   <div class="player-row">
-    <button id="prevSent" class="pbtn" aria-label="Previous sentence">⏮</button>
-    <button id="playBtn" class="pbtn main" aria-label="Play or pause">▶</button>
-    <button id="repeatSent" class="pbtn" aria-label="Repeat sentence">🔁</button>
-    <button id="nextSent" class="pbtn" aria-label="Next sentence">⏭</button>
+    <button id="prevSent" class="pbtn" aria-label="Previous sentence" data-icon="prev"></button>
+    <button id="playBtn" class="pbtn main" aria-label="Play or pause"></button>
+    <button id="repeatSent" class="pbtn" aria-label="Repeat sentence" data-icon="repeat"></button>
+    <button id="nextSent" class="pbtn" aria-label="Next sentence" data-icon="next"></button>
     <label class="speed">Speed
       <input id="speed" type="range" min="0.55" max="1.1" step="0.05" value="0.82">
       <span id="speedVal">0.82×</span>
@@ -29,16 +29,17 @@
   <div id="playerHint">Tap any sentence to hear it from there.</div>
 </div>
 <nav id="bottomnav">
-  <button data-nav="home"><span>🏠</span>Home</button>
-  <button data-nav="grammar"><span>🎓</span>Grammar</button>
-  <button data-nav="words"><span>🔤</span>Words</button>
-  <button data-nav="stories"><span>📖</span>Stories</button>
-  <button data-nav="writing"><span>✍️</span>Write</button>
+  <button data-nav="home"><span data-icon="home"></span>Home</button>
+  <button data-nav="grammar"><span data-icon="rule"></span>Grammar</button>
+  <button data-nav="words"><span data-icon="word"></span>Words</button>
+  <button data-nav="stories"><span data-icon="story"></span>Stories</button>
+  <button data-nav="writing"><span data-icon="write"></span>Write</button>
 </nav>
 <!-- Content: three data files, edited on their own, never from app code. -->
 <script src="data/grammar.js"></script>
 <script src="data/words.js"></script>
 <script src="data/stories.js"></script>
+<script src="icons.js"></script>
 <script src="writing.js"></script>
 <script src="app.js"></script>
 </body>

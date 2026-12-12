@@ -46,9 +46,6 @@ function itemsWordOrder() {
 function poolFor(mode) {
   return mode === "dictation" ? itemsDictation() : mode === "translation" ? itemsTranslation() : itemsWordOrder();
 }
-
-/* Mistakes first, then the least practised: an item he keeps getting wrong
-   returns more often than one he has never seen. */
 function weightedPick(pool, used) {
   const free = pool.filter(x => !used.includes(x.key));
   if (!free.length) return null;
@@ -96,11 +93,10 @@ function answerReport(expected, typed) {
   const miss = tokens.filter(t => t.t === "miss").length;
   const extra = tokens.filter(t => t.t === "extra").length;
   const ok = a.length === b.length && miss === 0 && extra === 0;
-  // Pair a missing word with the next extra one as a spelling slip.
   const spell = [];
   for (let i = 0; i < tokens.length - 1; i++) {
-    if (tokens[i].t === "miss" && tokens[i + 1].t === "extra") {
-      if (levenshtein(tokens[i].w, tokens[i + 1].w) <= 2) spell.push([tokens[i].w, tokens[i + 1].w]);
+    if (tokens[i].t === "miss" && tokens[i + 1].t === "extra" && levenshtein(tokens[i].w, tokens[i + 1].w) <= 2) {
+      spell.push([tokens[i].w, tokens[i + 1].w]);
     }
   }
   return { ok, tokens, miss, extra, spell, words: a.length };
@@ -114,29 +110,35 @@ function tokenLine(tokens, side) {
 }
 
 /* ---------- Writing screens ---------- */
+function stepsHTML(done, total) {
+  let out = "";
+  for (let i = 0; i < total; i++) out += `<i class="${i < done ? "on" : i === done ? "now" : ""}"></i>`;
+  return `<div class="steps">${out}</div>`;
+}
 function writing() {
-  const total = itemsDictation().length + itemsTranslation().length + itemsWordOrder().length;
-  const practised = Object.keys(wstore).length, m = wMistakes().length;
-  view.innerHTML = `<h2 class="section" style="margin-top:2px">Writing ✍️</h2>
-  <p class="small">Reading and listening are going well; this is where the writing gets built. Every answer is checked word by word.</p>
-  ${sampleNote()}
+  const practised = Math.min(Object.keys(wstore).length, WRITE_TOTAL), m = wMistakes().length;
+  view.innerHTML = `<p class="lede" style="margin-top:8px">Reading and listening are going well; this is where the writing gets built. Every answer is checked word by word.</p>
   <div class="grid">
-    <div class="card tap" onclick="startWriting('dictation')"><div class="bigicon">🎧</div><h3>Dictation</h3>
-      <p>Hear a sentence, type it, see what you missed.</p></div>
-    <div class="card tap" onclick="startWriting('translation')"><div class="bigicon">🇪🇬</div><h3>Translate</h3>
-      <p>An Arabic sentence, you write the English.</p></div>
-    <div class="card tap" onclick="startWriting('wordorder')"><div class="bigicon">🧩</div><h3>Word order</h3>
-      <p>Scattered words, put the sentence together.</p></div>
-    <div class="card tap" onclick="startMistakes()"><div class="bigicon">🔁</div><h3>Your mistakes</h3>
-      <p>${m ? m + " to review" : "Nothing yet"}</p></div>
+    <button class="tile" onclick="startWriting('dictation')"><span class="glyph">${icon("speaker")}</span>
+      <h3>Dictation</h3><p>Hear a sentence, type it</p></button>
+    <button class="tile" onclick="startWriting('translation')"><span class="glyph">${icon("forward")}</span>
+      <h3>Translate</h3><p>Arabic in, English out</p></button>
+    <button class="tile" onclick="startWriting('wordorder')"><span class="glyph">${icon("word")}</span>
+      <h3>Word order</h3><p>Put the sentence together</p></button>
+    <button class="tile" onclick="startMistakes()"><span class="glyph">${icon("repeat")}</span>
+      <h3>Your mistakes</h3><p>${m ? m + " to review" : "Nothing yet"}</p></button>
   </div>
-  <h2 class="section">Writing progress</h2>
-  ${sectionProgress("Practice", "Sentences you got right at least once", Math.min(practised, total), total)}
-  ${m ? `<h2 class="section">Mistakes coming back</h2><div class="list">${wMistakes().slice(0, 12).map(k => {
+  <h2 class="section">Progress</h2>
+  <div class="panel" style="padding:16px"><div class="progresswrap">
+    <div class="ring" style="--p:${pct(practised, WRITE_TOTAL)}"><div>${pct(practised, WRITE_TOTAL)}%</div></div>
+    <div style="flex:1"><b>${practised} of ${WRITE_TOTAL}</b><p class="small" style="margin-top:2px">Sentences you got right at least once</p>
+    ${bar(pct(practised, WRITE_TOTAL))}</div></div></div>
+  ${m ? `<h2 class="section">Mistakes coming back</h2><div class="panel">${wMistakes().slice(0, 8).map(k => {
     const it = [...itemsDictation(), ...itemsTranslation(), ...itemsWordOrder()].find(x => x.key === k);
     if (!it) return "";
-    return `<div class="rowcard"><div class="avatar">↻</div><div class="grow"><h3>${esc(it.en)}</h3>
-      <p>${esc(it.ar || "")}</p></div><span class="badge">${wstore[k].wrong}×</span></div>`;
+    return `<div class="row"><div class="glyph">${icon("repeat")}</div>
+      <div class="grow"><h3>${esc(it.en)}</h3><p>${esc(it.ar || "")}</p></div>
+      <div class="tail">${wstore[k].wrong}×</div></div>`;
   }).join("")}</div>` : ""}`;
 }
 function startMistakes() {
@@ -144,7 +146,6 @@ function startMistakes() {
   const keys = wMistakes();
   const items = all.filter(x => keys.includes(x.key));
   if (!items.length) { writing(); return; }
-  const mode = items[0].key[0] === "w" ? "wordorder" : "dictation";
   session = { mode: "review", queue: items.slice(0, 8), i: 0, right: 0, items };
   showWritingItem();
 }
@@ -159,56 +160,50 @@ function showWritingItem() {
   if (!session) return;
   if (session.i >= session.queue.length) return writingSummary();
   const it = session.queue[session.i], mode = session.mode;
-  const title = mode === "dictation" ? "Dictation" : mode === "translation" ? "Translate" : mode === "wordorder" ? "Word order" : "Your mistakes";
   const isOrder = mode === "wordorder" || (mode === "review" && it.key[0] === "w");
+  const isDictation = mode === "dictation" || (mode === "review" && it.key[0] === "d");
+  const title = isOrder ? "Word order" : isDictation ? "Dictation" : "Translate";
+  let body = "";
+  if (isOrder) {
+    session.tiles = shuffleWords(it.en.split(/\s+/));
+    session.built = [];
+    body = `<div class="built" id="builtLine"><span class="small" style="margin:0;color:var(--muted)">Tap the words in order</span></div>
+      <div class="tiles" id="tileLine">${session.tiles.map((w, i) => `<button class="tileword" onclick="tapTile(${i})">${esc(w)}</button>`).join("")}</div>
+      <p class="small">Tap the words in order. Tap a word above to take it back.</p>`;
+  } else if (isDictation) {
+    body = `<button class="replay" onclick="speakOne(${jsq(it.en)})">${icon("speaker", "sm")}Play again</button>
+      <textarea class="answer" id="answerBox" rows="4" placeholder="Type what you hear" autocapitalize="sentences"></textarea>
+      <p class="small">Listen, then type the sentence exactly as you hear it.</p>`;
+  } else {
+    body = `<div class="prompt"><span class="ar-shade" style="text-align:right;font-size:17px">${esc(it.ar)}</span></div>
+      <textarea class="answer" id="answerBox" rows="4" placeholder="Write the English sentence" autocapitalize="sentences"></textarea>`;
+  }
   go(() => {
-    let body = "";
-    if (isOrder) {
-      session.tiles = shuffleWords(it.en.split(/\s+/));
-      session.built = [];
-      body = `<p class="small">Tap the words in order. Tap a word below to take it back.</p>
-        <div class="built" id="builtLine"></div>
-        <div class="tiles" id="tileLine">${session.tiles.map((w, i) => `<button class="tile" onclick="tapTile(${i})">${esc(w)}</button>`).join("")}</div>`;
-    } else if (mode === "translation" || (mode === "review" && it.key[0] === "t")) {
-      body = `<div class="card"><span class="ar-shade" style="text-align:right;font-size:19px">${esc(it.ar)}</span></div>
-        <textarea class="answer" id="answerBox" rows="3" placeholder="Write the English sentence…" autocapitalize="sentences"></textarea>`;
-    } else {
-      body = `<div class="card tap" onclick="speakOne(${jsq(it.en)})">🔊 <b>Play again</b></div>
-        <p class="small">Listen, then type the sentence exactly as you hear it. Tap the box to hear it again.</p>
-        <textarea class="answer" id="answerBox" rows="3" placeholder="Type what you hear…" autocapitalize="sentences"></textarea>`;
-    }
-    view.innerHTML = `<p class="small">${title} · ${session.i + 1} / ${session.queue.length}${it.src ? " · " + esc(it.src) : ""}</p>
-      ${bar(pct(session.i, session.queue.length))}
-      ${body}
-      <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">
-        <button class="btn" onclick="checkWriting()">Check</button>
-        <button class="btn secondary" onclick="skipWriting()">Skip</button>
-      </div>
-      <div id="wFeed" class="feedback"></div>`;
-    if (!isOrder && (mode === "dictation" || (mode === "review" && it.key[0] === "d"))) {
-      setTimeout(() => speakOne(it.en), 400);
-    }
-  });
+    view.innerHTML = `${stepsHTML(session.i, session.queue.length)}
+    <p class="lede" style="margin-top:0">${session.i + 1} of ${session.queue.length}${it.src ? " · " + esc(it.src) : ""}</p>
+    <div style="margin-top:16px">${body}</div>
+    <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn" onclick="checkWriting()">Check</button>
+      <button class="btn secondary" onclick="skipWriting()">Skip</button>
+    </div>
+    <div id="wFeed"></div>`;
+    if (isDictation) setTimeout(() => speakOne(it.en), 350);
+  }, "writing", title);
 }
 function shuffleWords(a) {
   const arr = a.slice();
   for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; }
   return arr;
 }
-function tapTile(i) {
-  if (!session) return;
-  session.built.push(i);
-  paintTiles();
-}
-function untapTile(pos) {
-  if (!session) return;
-  session.built.splice(pos, 1);
-  paintTiles();
-}
+function tapTile(i) { if (!session) return; session.built.push(i); paintTiles(); }
+function untapTile(pos) { if (!session) return; session.built.splice(pos, 1); paintTiles(); }
 function paintTiles() {
-  const built = session.built.map((i, pos) => `<button class="tile on" onclick="untapTile(${pos})">${esc(session.tiles[i])}</button>`).join("");
-  $("#builtLine").innerHTML = built || '<span class="small">…</span>';
-  document.querySelectorAll("#tileLine .tile").forEach((b, i) => { b.disabled = session.built.includes(i); b.classList.toggle("used", session.built.includes(i)); });
+  const built = session.built.map((i, pos) => `<button class="tileword on" onclick="untapTile(${pos})">${esc(session.tiles[i])}</button>`).join("");
+  $("#builtLine").innerHTML = built || '<span class="small" style="margin:0">-</span>';
+  document.querySelectorAll("#tileLine .tileword").forEach((b, i) => {
+    b.disabled = session.built.includes(i);
+    b.classList.toggle("used", session.built.includes(i));
+  });
 }
 function typedAnswer() {
   const box = $("#answerBox");
@@ -219,35 +214,48 @@ function typedAnswer() {
 function checkWriting() {
   const it = session.queue[session.i];
   const typed = typedAnswer();
-  if (!String(typed).trim()) { $("#wFeed").innerHTML = "Write something first, even if you are not sure."; return; }
+  if (!String(typed).trim()) {
+    $("#wFeed").innerHTML = `<div class="state bad">${icon("check")}<div class="body"><b>Nothing written yet</b>Write something first, even if you are not sure.</div></div>`;
+    return;
+  }
   const rep = answerReport(it.en, typed);
   const rec = wRec(it.key);
   if (rep.ok) { rec.right++; wstore[it.key] = rec; wsave(); session.right++; }
   else { rec.wrong++; wstore[it.key] = rec; wsave(); }
-  const parts = [];
-  if (rep.ok) parts.push('<span class="good">✓ Exactly right.</span>');
-  else {
-    parts.push('<span class="bad">Not quite. Here is the difference:</span>');
-    parts.push(`<p class="small ar-shade" style="text-align:right;margin:8px 0 0">الجملة الصح</p><p dir="ltr" style="margin:2px 0 0"><b>${esc(it.en)}</b></p>`);
-    parts.push(`<div class="diff"><div class="diff-row"><span class="diff-label">الصح</span><span class="diff-body">${tokenLine(rep.tokens, "expected")}</span></div>
-      <div class="diff-row"><span class="diff-label">اللي كتبت</span><span class="diff-body">${tokenLine(rep.tokens, "typed")}</span></div></div>`);
+  const nextLabel = session.i + 1 >= session.queue.length ? "Finish" : "Next";
+  let html;
+  if (rep.ok) {
+    html = `<div class="state ok">${icon("check")}<div class="body"><b>Exactly right</b>
+      <span class="answerline" style="color:var(--ink)">${esc(it.en)}</span></div></div>`;
+  } else {
     const notes = [];
     if (rep.miss) notes.push(`${rep.miss} word${rep.miss > 1 ? "s" : ""} missing`);
     if (rep.extra) notes.push(`${rep.extra} extra`);
-    if (rep.spell.length) notes.push("spelling: " + rep.spell.map(p => `${esc(p[1])} → ${esc(p[0])}`).join(", "));
-    if (notes.length) parts.push(`<p class="small">${notes.join(" · ")}</p>`);
+    if (rep.spell.length) notes.push("spelling: wrote " + rep.spell.map(p => `"${esc(p[1])}" instead of "${esc(p[0])}"`).join(", "));
+    html = `<div class="state bad">${icon("close")}<div class="body"><b>Not quite</b>
+      <span class="answerline" style="color:var(--ink)">${esc(it.en)}</span>
+      <div class="diff">
+        <div class="diff-row"><span class="diff-label">الصح</span><span class="diff-body">${tokenLine(rep.tokens, "expected")}</span></div>
+        <div class="diff-row"><span class="diff-label">اللي كتبت</span><span class="diff-body">${tokenLine(rep.tokens, "typed")}</span></div>
+      </div>
+      ${notes.length ? `<p class="small">${notes.join(" · ")}</p>` : ""}</div></div>`;
   }
-  $("#wFeed").innerHTML = parts.join("");
-  $("#wFeed").innerHTML += `<div style="margin-top:14px"><button class="btn" onclick="nextWriting()">${session.i + 1 >= session.queue.length ? "Finish" : "Next →"}</button></div>`;
+  $("#wFeed").innerHTML = html +
+    `<div style="margin-top:14px"><button class="btn" onclick="nextWriting()">${nextLabel}${icon("forward", "sm")}</button></div>`;
+  document.querySelectorAll(".answer").forEach(a => a.classList.add("compact"));
+  const f = $("#wFeed"); if (f && f.scrollIntoView) f.scrollIntoView({ block: "center" });
 }
 function skipWriting() { session.i++; showWritingItem(); }
 function nextWriting() { session.i++; showWritingItem(); }
 function writingSummary() {
   const s = session; session = null;
-  view.innerHTML = `<div class="card" style="text-align:center;margin-top:20px"><div class="celebrate">✍️</div>
-    <h2>${s.right} / ${s.queue.length} right</h2>
-    <p class="small">${s.right === s.queue.length ? "Clean sheet. Those sentences are yours now." : "The ones you missed will come back in your next practice."}</p>
-    <div style="margin-top:16px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
-      <button class="btn" onclick="startWriting('${s.mode === "review" ? "dictation" : s.mode}')">🔁 Practice again</button>
-      <button class="btn secondary" onclick="reset(writing,'writing')">✍️ Writing home</button></div></div>`;
+  go(() => {
+    view.innerHTML = `<div class="panel" style="padding:24px;text-align:center;margin-top:10px">
+      <div class="celebrate">${icon("check", "lg")}</div>
+      <h2 class="section" style="margin:6px 0 4px">${s.right} of ${s.queue.length} right</h2>
+      <p class="small">${s.right === s.queue.length ? "Clean sheet. Those sentences are yours now." : "The ones you missed come back in your next practice."}</p>
+      <div style="margin-top:18px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+        <button class="btn" onclick="startWriting('${s.mode === "review" ? "dictation" : s.mode}')">Practice again</button>
+        <button class="btn secondary" onclick="reset(writing,'writing','Writing')">Writing home</button></div></div>`;
+  }, "writing", "Writing");
 }
