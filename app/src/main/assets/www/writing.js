@@ -169,11 +169,11 @@ function showWritingItem() {
     session.built = [];
     body = `<div class="built" id="builtLine"><span class="small" style="margin:0;color:var(--muted)">Tap the words in order</span></div>
       <div class="tiles" id="tileLine">${session.tiles.map((w, i) => `<button class="tileword" onclick="tapTile(${i})">${esc(w)}</button>`).join("")}</div>
-      <p class="small">Tap the words in order. Tap a word above to take it back.</p>`;
+      <p class="small" style="margin:0">Tap a word above to take it back.</p>`;
   } else if (isDictation) {
-    body = `<button class="replay" onclick="speakOne(${jsq(it.en)})">${icon("speaker", "sm")}Play again</button>
-      <textarea class="answer" id="answerBox" rows="4" placeholder="Type what you hear" autocapitalize="sentences"></textarea>
-      <p class="small">Listen, then type the sentence exactly as you hear it.</p>`;
+    body = `<button class="replay" style="align-self:flex-start" onclick="speakOne(${jsq(it.en)})">${icon("speaker", "sm")}Play again</button>
+      <p class="small" style="margin:0">Listen, then type the sentence exactly as you hear it.</p>
+      <textarea class="answer" id="answerBox" rows="4" placeholder="Type what you hear" autocapitalize="sentences"></textarea>`;
   } else {
     body = `<div class="prompt"><span class="ar-shade" style="text-align:right;font-size:17px">${esc(it.ar)}</span></div>
       <textarea class="answer" id="answerBox" rows="4" placeholder="Write the English sentence" autocapitalize="sentences"></textarea>`;
@@ -181,7 +181,7 @@ function showWritingItem() {
   go(() => {
     view.innerHTML = `${stepsHTML(session.i, session.queue.length)}
     <p class="lede" style="margin-top:0">${session.i + 1} of ${session.queue.length}${it.src ? " · " + esc(it.src) : ""}</p>
-    <div style="margin-top:16px">${body}</div>
+    <div class="exbody" style="margin-top:16px">${body}</div>
     <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">
       <button class="btn" onclick="checkWriting()">Check</button>
       <button class="btn secondary" onclick="skipWriting()">Skip</button>
@@ -199,7 +199,7 @@ function tapTile(i) { if (!session) return; session.built.push(i); paintTiles();
 function untapTile(pos) { if (!session) return; session.built.splice(pos, 1); paintTiles(); }
 function paintTiles() {
   const built = session.built.map((i, pos) => `<button class="tileword on" onclick="untapTile(${pos})">${esc(session.tiles[i])}</button>`).join("");
-  $("#builtLine").innerHTML = built || '<span class="small" style="margin:0">-</span>';
+  $("#builtLine").innerHTML = built || '<span class="small" style="margin:0">Tap the words in order</span>';
   document.querySelectorAll("#tileLine .tileword").forEach((b, i) => {
     b.disabled = session.built.includes(i);
     b.classList.toggle("used", session.built.includes(i));
@@ -243,7 +243,9 @@ function checkWriting() {
   $("#wFeed").innerHTML = html +
     `<div style="margin-top:14px"><button class="btn" onclick="nextWriting()">${nextLabel}${icon("forward", "sm")}</button></div>`;
   document.querySelectorAll(".answer").forEach(a => a.classList.add("compact"));
-  const f = $("#wFeed"); if (f && f.scrollIntoView) f.scrollIntoView({ block: "center" });
+  document.querySelectorAll(".exbody").forEach(e => e.classList.add("compact"));
+  const f = $("#wFeed");
+  if (f && f.scrollIntoView && f.getBoundingClientRect().top > innerHeight - 160) f.scrollIntoView({ block: "start" });
 }
 function skipWriting() { session.i++; showWritingItem(); }
 function nextWriting() { session.i++; showWritingItem(); }

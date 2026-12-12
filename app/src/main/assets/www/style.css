@@ -54,7 +54,7 @@
 html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
   font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Arabic",sans-serif;
   font-size:var(--fs-body);line-height:1.6}
-body{padding-bottom:86px}
+body{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
 button{font:inherit}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .hidden{display:none!important}
@@ -140,9 +140,14 @@ h2.section.ar-h{text-align:right;direction:rtl}
 /* Arabic: normal body text, right aligned */
 .ar-shade{display:block;margin-top:4px;color:var(--muted);font-size:14.5px;
   line-height:1.9;direction:rtl;text-align:right}
-.ar-p{margin:0 0 14px;font-size:var(--fs-body);line-height:2;direction:rtl;
+.ar-p{margin:0 0 12px;font-size:var(--fs-body);line-height:1.95;direction:rtl;
   text-align:right;color:var(--ink)}
 .ar-p:last-child{margin-bottom:0}
+/* An English example lifted out of the Arabic sentence, on its own line */
+.ar-ex{margin:0 0 14px;padding:1px 0 1px 12px;border-left:2px solid var(--accent-soft);
+  font-size:var(--fs-body);line-height:1.6;font-weight:600;color:var(--ink);
+  direction:ltr;text-align:left}
+.ar-ex:last-child{margin-bottom:0}
 
 /* Reading */
 .line{margin:0 0 12px}
@@ -203,9 +208,9 @@ h2.section.ar-h{text-align:right;direction:rtl}
 .celebrate{display:flex;justify-content:center;color:var(--accent);margin:8px 0}
 
 /* Player */
-#player{position:fixed;left:0;right:0;bottom:66px;z-index:40;background:var(--surface);
+#player{position:fixed;left:0;right:0;bottom:calc(66px + env(safe-area-inset-bottom));z-index:40;background:var(--surface);
   padding:8px 14px 6px}
-body.playing{padding-bottom:180px}
+body.playing{padding-bottom:calc(180px + env(safe-area-inset-bottom))}
 .player-row{display:flex;align-items:center;gap:6px;max-width:640px;margin:0 auto;overflow:hidden}
 .pbtn{width:42px;height:42px;flex:0 0 auto;border-radius:50%;border:0;
   background:transparent;color:var(--ink);cursor:pointer;display:grid;place-items:center;padding:0}
@@ -240,8 +245,14 @@ body.playing{padding-bottom:180px}
   border:0;border-radius:999px;padding:10px 16px;color:var(--ink);
   font-size:var(--fs-caption);font-weight:650;cursor:pointer}
 .prompt{background:var(--surface);border-radius:var(--radius);padding:18px}
-.built{min-height:46px;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;
-  padding:4px 0 14px}
+#wFeed{scroll-margin-top:70px}
+.exbody{display:flex;flex-direction:column;gap:12px;min-height:calc(100vh - 320px)}
+.exbody .answer{flex:1;min-height:120px;margin-top:0}
+.exbody .answer.compact{flex:0 0 auto;min-height:0}
+.built{min-height:104px;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;
+  background:var(--surface);border-radius:12px;padding:14px}
+.exbody .built{flex:1}
+.exbody.compact{min-height:0}
 .tiles{display:flex;flex-wrap:wrap;gap:8px}
 .tileword{background:var(--surface);border:0;color:var(--ink);
   border-radius:10px;padding:10px 14px;font-size:var(--fs-body);font-weight:600;cursor:pointer}

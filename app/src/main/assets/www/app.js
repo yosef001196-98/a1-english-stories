@@ -151,7 +151,7 @@ $("#prevSent").onclick = () => { if (speech.story) playSentence(Math.max(0, (spe
 
 /* Latin words inside an Arabic sentence need bidi isolation, otherwise the
    sentence punctuation jumps to the wrong end of the line. */
-const LATIN_RUN = /([A-Za-z][A-Za-z0-9'\u2019\-]*(?:[ .,!?;:]+[A-Za-z0-9'\u2019\-]+)*[.,!?;:]?)/g;
+const LATIN_RUN = /([A-Za-z][A-Za-z0-9'\u2019\-]*(?:[ .,!?;:/&+]+[A-Za-z0-9'\u2019\-]+)*[.,!?;:]?)/g;
 function bidi(t) { return String(t == null ? "" : t).replace(LATIN_RUN, "\u2066$1\u2069"); }
 function arText(t) { return esc(bidi(t)); }
 
@@ -165,13 +165,37 @@ function row(kind, title, sub, tail, onclick) {
     <div class="grow"><h3>${title}</h3>${sub ? `<p>${sub}</p>` : ""}</div>
     <div class="tail${tail === "ok" ? " ok" : ""}">${tail === "ok" ? icon("check", "sm") : icon("forward", "sm")}</div></div>`;
 }
-/* Arabic explanation arrives as one string; split it into readable paragraphs. */
-function arabicParagraphs(text, perParagraph) {
-  const sentences = String(text || "").split(/(?<=[.!؟])\s+/).filter(Boolean);
-  const out = [];
-  const n = perParagraph || 2;
-  for (let i = 0; i < sentences.length; i += n) out.push(sentences.slice(i, i + n).join(" "));
-  return out.map(p => `<p class="ar-p">${arText(p)}</p>`).join("");
+/* The Arabic explanation arrives as one long string. Split it into one
+   sentence per paragraph, and lift every English example out of the sentence
+   onto its own line, so the Arabic never has to wrap around it. A single
+   English word inside a sentence (I, am, not) stays inline where it belongs. */
+const LATIN_PHRASE = /[A-Za-z][A-Za-z0-9'\u2019\-]*(?:[ ,]+[A-Za-z0-9'\u2019\-]+)*/g;
+function arabicParagraphs(text) {
+  let out = "";
+  const sentences = String(text || "").split(/(?<=[.!؟])\s+/).filter(s => s.trim());
+  for (const s of sentences) {
+    const parts = [];
+    let last = 0, m;
+    LATIN_PHRASE.lastIndex = 0;
+    while ((m = LATIN_PHRASE.exec(s))) {
+      if (m[0].trim().split(/\s+/).length < 2 || !/^[A-Z]/.test(m[0])) continue;
+      let end = m.index + m[0].length;
+      if (/[.!?]/.test(s[end] || "")) end++;
+      parts.push({ ar: s.slice(last, m.index) });
+      parts.push({ ex: s.slice(m.index, end) });
+      last = end;
+      LATIN_PHRASE.lastIndex = end;
+    }
+    parts.push({ ar: s.slice(last) });
+    for (const p of parts) {
+      if (p.ex) { out += `<p class="ar-ex">${esc(p.ex.trim())}</p>`; continue; }
+      const t = p.ar.replace(/^[،,.\s]+/, "")
+        .replace(/\s*[،,]?\s*(زي|مثل)\s*[،,]?\s*$/, " $1:").trim();
+      if ((t.match(/[\u0600-\u06FF]/g) || []).length < 2) continue;
+      out += `<p class="ar-p">${arText(t)}</p>`;
+    }
+  }
+  return out;
 }
 
 /* ---------- Home ---------- */
@@ -218,9 +242,9 @@ function openRule(id) {
     <div class="rulehead"><div class="meta">${icon("rule")}${levelBadge(r.level)}</div>
       <h1>${esc(r.title)}</h1><span class="ar-shade">${arText(r.titleAr)}</span></div>
     <h2 class="section ar-h" dir="rtl">الشرح</h2>
-    ${arabicParagraphs(r.explanationAr, 2)}
+    ${arabicParagraphs(r.explanationAr)}
     <h2 class="section ar-h" dir="rtl">إمتى تستخدمه</h2>
-    ${arabicParagraphs(r.whenAr, 2)}
+    ${arabicParagraphs(r.whenAr)}
     <h2 class="section ar-h" dir="rtl">الشكل</h2>
     <div class="panel">${(r.form || []).map(f => `<div class="formrow"><span class="k">${esc(f.en)}</span><span class="v">${arText(f.ar)}</span></div>`).join("")}</div>
     <h2 class="section ar-h" dir="rtl">أمثلة</h2>
@@ -322,16 +346,15 @@ function openStory(id) {
     <div class="rulehead"><div class="meta">${icon("story")}${levelBadge(s.level)}</div>
       <h1>${esc(s.title)}</h1><span class="ar-shade">${arText(s.titleAr)}</span>
       ${s.summaryAr ? `<p class="lede">${arText(s.summaryAr)}</p>` : ""}</div>
-    ${rules.length ? `<div class="panel" style="margin-top:14px">${rules.map(r =>
-      row("rule", esc(r.title), arText(r.titleAr), "", `openRule('${r.id}')`)).join("")}</div>` : ""}
-    <p class="small">Press play, or tap any sentence to hear it from there.</p>
-    <div id="sentences" style="margin-top:10px">${(s.sentences || []).map(sentenceHTML).join("")}</div>
+    <div id="sentences" style="margin-top:14px">${(s.sentences || []).map(sentenceHTML).join("")}</div>
     <h2 class="section">Key words</h2>
     <div>${(s.keyWords || []).map(k => `<button class="kw" onclick="speakOne(${jsq(k.en)})">${icon("speaker", "sm")}${esc(k.en)} <span class="ar">${arText(k.ar)}</span></button>`).join("")}</div>
     ${s.question ? `<h2 class="section" id="storyQuestion">Check your understanding</h2>
     <div class="panel" style="padding:16px">${line(s.question.q, s.question.qAr)}
       <div id="qOpts">${(s.question.options || []).map((o, i) => `<button class="opt" onclick="answerStory('${s.id}',${i},this)">${esc(o)}</button>`).join("")}</div>
       <div id="qFeed" class="feedback"></div></div>` : ""}
+    ${rules.length ? `<h2 class="section">Grammar in this story</h2><div class="panel">${rules.map(r =>
+      row("rule", esc(r.title), arText(r.titleAr), "", `openRule('${r.id}')`)).join("")}</div>` : ""}
     <div style="display:flex;gap:10px;margin-top:20px;flex-wrap:wrap">
       ${storyNeighbour(s, -1)}${storyNeighbour(s, 1)}
     </div>`;
