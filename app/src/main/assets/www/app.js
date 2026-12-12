@@ -23,11 +23,8 @@ let progress = (() => {
   try { const p = JSON.parse(localStorage.getItem(PKEY) || "{}"); return Object.assign({ grammar: {}, stories: {}, words: {}, lastStory: null, lastRule: null, level: "all" }, p); }
   catch (e) { return { grammar: {}, stories: {}, words: {}, lastStory: null, lastRule: null, level: "all" }; }
 })();
-function save() { try { localStorage.setItem(PKEY, JSON.stringify(progress)); } catch (e) {} paintStars(); }
-function paintStars() {
-  const n = Object.keys(progress.stories).length + Object.keys(progress.grammar).length + Object.keys(progress.words).length;
-  $("#starCount").textContent = n;
-}
+function save() { try { localStorage.setItem(PKEY, JSON.stringify(progress)); } catch (e) {} }
+const WRITE_TOTAL = itemsDictation().length + itemsTranslation().length + itemsWordOrder().length;
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 const doneCount = o => Object.keys(o).filter(k => o[k]).length;
 
@@ -167,34 +164,25 @@ function home() {
   const nextRule = RULES.find(r => !progress.grammar[r.id]) || RULES[0];
   view.innerHTML = `
   <section class="hero"><h1>Hello, Youssef 👋</h1>
-  <p>A1 English, in three parts: the rules, the words, and stories that use both.</p>
-  <span class="ar-shade">إنجليزي مستوى A1 في تلات حاجات: القواعد، الكلمات، والقصص اللي بتستخدمهم.</span></section>
+  <p>Four sections: the rules, the words, stories that use both, and writing practice.</p>
+  <span class="ar-shade">أربع أقسام: القواعد، الكلمات، القصص اللي بتستخدمهم، والكتابة.</span></section>
   ${sampleNote()}
   <div class="grid">
     <div class="card tap" onclick="go(grammar,'grammar')"><div class="bigicon">🎓</div><h3>Grammar</h3>
-      <p>${gDone} / ${RULES.length} rules learned</p>${bar(pct(gDone, RULES.length))}</div>
+      <p>${gDone} of ${RULES.length} rules learned</p>${bar(pct(gDone, RULES.length))}</div>
     <div class="card tap" onclick="go(words,'words')"><div class="bigicon">🔤</div><h3>Words</h3>
-      <p>${wDone} / ${ALL_WORDS.length} words known</p>${bar(pct(wDone, ALL_WORDS.length))}</div>
+      <p>${wDone} of ${ALL_WORDS.length} words known</p>${bar(pct(wDone, ALL_WORDS.length))}</div>
     <div class="card tap" onclick="go(stories,'stories')"><div class="bigicon">📖</div><h3>Stories</h3>
-      <p>${sDone} / ${STORIES.length} stories read</p>${bar(pct(sDone, STORIES.length))}</div>
+      <p>${sDone} of ${STORIES.length} stories read</p>${bar(pct(sDone, STORIES.length))}</div>
     <div class="card tap" onclick="go(writing,'writing')"><div class="bigicon">✍️</div><h3>Writing</h3>
-      <p>Dictation, translation and word order</p></div>
-    <div class="card tap" onclick="go(grammar,'grammar')"><div class="bigicon">🧭</div><h3>Where to start</h3>
-      <p>${nextRule ? "Next rule: " + esc(nextRule.title) : "All rules done"}</p></div>
+      <p>Dictation and translation</p>${bar(pct(Math.min(Object.keys(wstore).length, WRITE_TOTAL), WRITE_TOTAL))}</div>
   </div>
   ${next ? `<h2 class="section">Continue reading</h2>
   <div class="rowcard" onclick="openStory('${next.id}')">
     <div class="avatar">${next.icon || "📖"}</div>
     <div class="grow"><h3>${esc(next.title)} ${levelBadge(next.level)}</h3><p>${esc(next.titleAr)}</p></div>
     <div class="continue-arrow">›</div></div>` : ""}
-  <h2 class="section">Your progress</h2>
-  ${sectionProgress("Grammar", "Rules you marked as learned", gDone, RULES.length)}
-  <div style="height:12px"></div>
-  ${sectionProgress("Words", "Words you marked as known", wDone, ALL_WORDS.length)}
-  <div style="height:12px"></div>
-  ${sectionProgress("Stories", "Stories you finished", sDone, STORIES.length)}
-  <div style="height:12px"></div>
-  ${sectionProgress("Writing", "Sentences you got right at least once", Math.min(Object.keys(wstore).length, itemsDictation().length + itemsTranslation().length + itemsWordOrder().length), itemsDictation().length + itemsTranslation().length + itemsWordOrder().length)}`;
+`;
 }
 
 /* ---------- Grammar ---------- */
@@ -219,15 +207,17 @@ function openRule(id) {
       <h2 style="margin:6px 0">${esc(r.title)} ${levelBadge(r.level)}</h2>
       <p class="small" style="margin:0">${esc(r.titleAr)}</p>${sampleMark(r)}</div>
     <h2 class="section ar-h" dir="rtl">الشرح</h2>
-    <div class="card"><p class="ar-explain">${esc(r.explanationAr)}</p></div>
+    <p class="ar-body">${esc(r.explanationAr)}</p>
     <h2 class="section ar-h" dir="rtl">إمتى تستخدمه</h2>
-    <div class="card"><p class="ar-explain">${esc(r.whenAr)}</p></div>
+    <p class="ar-body">${esc(r.whenAr)}</p>
     <h2 class="section ar-h" dir="rtl">الشكل</h2>
-    <div class="card">${(r.form || []).map(f => `<div class="formline">${line(f.en, f.ar)}</div>`).join("")}</div>
-    <h2 class="section ar-h" dir="rtl">أمثلة 🔊</h2>
-    ${(r.examples || []).map(e => `<div class="card tap" style="margin-bottom:10px" onclick="speakOne(${jsq(e.en)})">${line(e.en, e.ar)}</div>`).join("")}
-    <h2 class="section ar-h" dir="rtl">أخطاء شائعة ⚠️</h2>
-    ${(r.mistakes || []).map(m => `<div class="mistake">${line(m.wrong + "  ✗", "")}${line(m.right + "  ✓", m.whyAr)}</div>`).join("")}
+    ${(r.form || []).map(f => `<div class="formline">${line(f.en, f.ar)}</div>`).join("")}
+    <h2 class="section ar-h" dir="rtl">أمثلة</h2>
+    <div class="list">${(r.examples || []).map(e => `<div class="example" onclick="speakOne(${jsq(e.en)})">
+      <span class="speaker">🔊</span><div class="grow">${line(e.en, e.ar)}</div></div>`).join("")}</div>
+    <h2 class="section ar-h" dir="rtl">أخطاء شائعة</h2>
+    ${(r.mistakes || []).map(m => `<div class="mistake"><div class="wrong">${esc(m.wrong)}</div>
+      <div class="right">${esc(m.right)}</div><p class="ar-shade">${esc(m.whyAr)}</p></div>`).join("")}
     <div style="margin-top:24px"><button class="btn ${progress.grammar[id] ? "secondary" : ""}" onclick="toggleRule('${id}',this)">
       ${progress.grammar[id] ? "✓ Learned" : "Mark as learned"}</button></div>
     ${related.length ? `<h2 class="section">Stories for this rule 📖</h2><div class="list">${related.map(storyRow).join("")}</div>` : ""}`;
@@ -357,5 +347,4 @@ function answerStory(id, i, btn) {
   if (ok) { progress.stories[id] = true; save(); }
 }
 
-paintStars();
 reset(home, "home");
