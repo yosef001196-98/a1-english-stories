@@ -1,6 +1,7 @@
 package com.youssef.a1english;
 
 import android.app.Activity;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
@@ -25,8 +26,15 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        getWindow().setStatusBarColor(Color.parseColor("#7C5CFF"));
-        getWindow().setNavigationBarColor(Color.WHITE);
+        boolean dark = (getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        getWindow().setStatusBarColor(Color.parseColor(dark ? "#191817" : "#FAF8F4"));
+        getWindow().setNavigationBarColor(Color.parseColor(dark ? "#211F1E" : "#FFFEFB"));
+        if (!dark) {
+            getWindow().getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                            | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        }
 
         web = new WebView(this);
         WebSettings s = web.getSettings();

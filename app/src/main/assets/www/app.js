@@ -101,7 +101,7 @@ function home(){
   view.innerHTML=`
   <section class="hero"><h1>Hello, Youssef! 👋</h1>
   <p>Your complete A1 English course: 20 grammar lessons, 100 stories, 288 words, phrases and quizzes.</p>
-  <span class="ar-shade" style="background:rgba(255,255,255,.18);color:#fff">كورس A1 كامل: ٢٠ درس قواعد و١٠٠ قصة وكلمات ومحادثات واختبارات.</span></section>
+  <span class="ar-shade">كورس A1 كامل: ٢٠ درس قواعد و١٠٠ قصة وكلمات ومحادثات واختبارات.</span></section>
   <div class="grid">
     <div class="card tap" onclick="go(stories,'stories')"><div class="bigicon">📖</div><h3>100 Stories</h3><p>Listen with highlighting, sentence by sentence.</p></div>
     <div class="card tap" onclick="go(lessons,'lessons')"><div class="bigicon">🎓</div><h3>Grammar Lessons</h3><p>All A1 rules, step by step.</p></div>
@@ -114,13 +114,13 @@ function home(){
     <div class="bar"><i style="width:${pct}%"></i></div></div></div>
   <h2 class="section">Continue learning</h2>
   <div class="rowcard" onclick="openStory(${next.id})">
-    <div class="avatar" style="background:${next.color}">${next.icon}</div>
+    <div class="avatar">${next.icon}</div>
     <div class="grow"><h3>Story ${next.id}: ${esc(next.title)}</h3><p>${esc(next.titleAr)}</p><span class="badge">Unit ${next.unit}: ${esc(next.unitTitle)}</span></div>
-    <div style="font-size:24px">▶️</div></div>
+    <div class="continue-arrow">›</div></div>
   <h2 class="section">Learning path</h2>
   <div class="list">${D.units.map(u=>`
     <div class="rowcard" onclick="openLesson(${u.id})">
-      <div class="avatar" style="background:${u.color}">${u.icon}</div>
+      <div class="avatar">${u.icon}</div>
       <div class="grow"><h3>Unit ${u.id}: ${esc(u.title)}</h3><p>Lesson + Stories ${(u.id-1)*5+1}–${u.id*5}</p></div>
       ${progress.lessons[u.id]?'<div class="done">✓</div>':''}</div>`).join("")}</div>`;
 }
@@ -129,7 +129,7 @@ function lessons(){
   <p class="small">Simple English first. Arabic help is shaded underneath.</p>
   <div class="list">${D.units.map(u=>`
     <div class="rowcard" onclick="openLesson(${u.id})">
-      <div class="avatar" style="background:${u.color}">${u.icon}</div>
+      <div class="avatar">${u.icon}</div>
       <div class="grow"><h3>Unit ${u.id}: ${esc(u.title)}</h3><p>${esc(u.rule)}</p></div>
       ${progress.lessons[u.id]?'<div class="done">✓</div>':'<div>›</div>'}</div>`).join("")}</div>`;
 }
@@ -160,7 +160,7 @@ function answerExercise(unitId,i,btn){
 }
 function storyRow(s){
   return `<div class="rowcard" onclick="openStory(${s.id})">
-    <div class="avatar" style="background:${s.color}">${s.icon}</div>
+    <div class="avatar">${s.icon}</div>
     <div class="grow"><h3>${s.id}. ${esc(s.title)}</h3><p>${esc(s.titleAr)}</p>
     <span class="badge">Unit ${s.unit}: ${esc(s.unitTitle)}</span></div>
     ${progress.stories[s.id]?'<div class="done">✓</div>':'<div>›</div>'}</div>`;
@@ -186,7 +186,7 @@ function sentenceHTML(s,i,focus){
     return `<span class="word" data-start="${start}">${esc(part)}</span>`;
   }).join("");
   return `<div class="sentence ${focus?'focus':''}" data-i="${i}" onclick="tapSentence(${i})">
-    ${focus?'<div class="grammartag">⭐ Grammar example</div>':''}
+    ${focus?'<div class="grammartag">Grammar example</div>':''}
     <span class="en">${words}</span>
     <span class="ar-shade">${esc(s.ar)}</span></div>`;
 }
@@ -197,10 +197,10 @@ function openStory(id){
     speech.story=s;speech.idx=0;
     $("#player").classList.remove("hidden");document.body.classList.add("playing");
     view.innerHTML=`
-    <div class="hero" style="background:linear-gradient(135deg,${s.color},#7c5cff)">
+    <div class="hero">
       <div class="bigicon">${s.icon}</div>
-      <h1 style="font-size:25px">Story ${s.id}: ${esc(s.title)}</h1>
-      <span class="ar-shade" style="background:rgba(255,255,255,.18);color:#fff">${esc(s.titleAr)}</span>
+      <h1>Story ${s.id}: ${esc(s.title)}</h1>
+      <span class="ar-shade">${esc(s.titleAr)}</span>
       <p style="margin-top:10px"><b>Grammar:</b> Unit ${s.unit} — ${esc(s.unitTitle)}</p>
     </div>
     <div class="rulebox" style="margin-top:14px"><b>🎓 Remember the rule</b>${line(u.rule,u.ruleAr)}
@@ -232,11 +232,11 @@ function words(){
     <div class="card tap" onclick="openTopic(${i})"><div class="bigicon">${v.icon}</div><h3>${esc(v.title)}</h3><p>${v.words.length} words</p></div>`).join("")}</div>
   <h2 class="section">Everyday phrases 💬</h2>
   <div class="list">${D.phrases.map((p,i)=>`
-    <div class="rowcard" onclick="openDialogue('phrases',${i})"><div class="avatar" style="background:#7c5cff">${p.icon}</div>
+    <div class="rowcard" onclick="openDialogue('phrases',${i})"><div class="avatar">${p.icon}</div>
     <div class="grow"><h3>${esc(p.title)}</h3><p>${p.lines.length} lines • tap a line to listen</p></div><div>›</div></div>`).join("")}</div>
   <h2 class="section">Pronunciation 🎵</h2>
   <div class="list">${D.pron.map((p,i)=>`
-    <div class="rowcard" onclick="openDialogue('pron',${i})"><div class="avatar" style="background:#ff7a59">${p.icon}</div>
+    <div class="rowcard" onclick="openDialogue('pron',${i})"><div class="avatar">${p.icon}</div>
     <div class="grow"><h3>${esc(p.title)}</h3><p>Listen and repeat</p></div><div>›</div></div>`).join("")}</div>`;
 }
 function openTopic(i){
@@ -258,7 +258,7 @@ function openDialogue(kind,i){
 let quiz={qs:[],i:0,score:0};
 function quizHome(){
   view.innerHTML=`<div class="hero"><h1>Quiz Time 🏆</h1><p>10 questions from all A1 lessons, words and stories.</p>
-  <span class="ar-shade" style="background:rgba(255,255,255,.18);color:#fff">١٠ أسئلة من كل دروس وكلمات وقصص A1.</span></div>
+  <span class="ar-shade">١٠ أسئلة من كل دروس وكلمات وقصص A1.</span></div>
   <div class="card" style="margin-top:14px"><div class="celebrate">🎯</div>
   <p style="text-align:center" class="small">Your best score: <b>${progress.quizBest}/10</b></p>
   <div style="text-align:center"><button class="btn" onclick="startQuiz()">▶ Start quiz</button></div></div>`;
