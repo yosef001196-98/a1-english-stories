@@ -22,8 +22,8 @@ ANDROID_JAR="$ANDROID_HOME/platforms/android-34/android.jar"
 echo "Java: $($JAVA -version 2>&1 | head -1)"
 echo "Build tools: $BT"
 
-# Regenerate course data (validates exactly 100 stories)
-python3 tools/generate_content.py
+# Validate the content files (grammar, words, stories)
+python3 tools/check_data.py
 
 rm -rf build && mkdir -p build/compiled build/classes build/apk
 "$BT/aapt2" compile --dir app/src/main/res -o build/compiled/res.zip

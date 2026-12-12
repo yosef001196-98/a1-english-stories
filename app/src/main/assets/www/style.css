@@ -188,3 +188,57 @@ body.playing{padding-bottom:198px}
 @media(prefers-reduced-motion:reduce){
   *{transition:none!important}
 }
+
+/* ---- Added with the grammar / words / stories / writing structure ---- */
+.lvl{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.4px;
+  color:var(--accent);background:var(--accent-soft);border-radius:999px;
+  padding:2px 8px;margin-left:6px;vertical-align:middle}
+.sample{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.4px;
+  color:var(--muted);border:1px solid var(--line);border-radius:999px;
+  padding:2px 8px;margin-top:8px}
+.sample-note{font-size:13.5px;color:var(--muted);background:var(--accent-soft);
+  border-radius:12px;padding:12px 14px;margin:16px 0 0;line-height:1.6}
+.ar-explain{font-size:17px;line-height:2;direction:rtl;text-align:right;margin:0;color:var(--ink)}
+
+/* Word cards: word, meaning, example sentence, known toggle */
+.wordcard{display:flex;flex-direction:column;gap:8px;background:var(--card);
+  border:1px solid var(--line);border-radius:var(--radius);padding:18px;color:var(--ink)}
+.wordcard .speaker{background:none;border:0;color:var(--muted);font-size:17px;
+  padding:0;cursor:pointer;align-self:flex-end;line-height:1}
+.wordcard .en{font-size:19px;font-weight:650;margin:0}
+.wordcard .ar-shade{margin-top:0;font-size:14.5px}
+.wordcard .ex{background:none;border:0;padding:10px 0 0;margin:0;text-align:left;
+  color:var(--ink);font-size:15px;line-height:1.55;cursor:pointer;
+  border-top:1px solid var(--line);font-family:inherit}
+.wordcard .ex .ar-shade{font-size:14px;margin-top:4px}
+.wordcard .know{align-self:flex-start;background:transparent;border:1px solid var(--line);
+  color:var(--muted);border-radius:999px;padding:7px 14px;font-size:13.5px;
+  font-weight:650;cursor:pointer;margin-top:4px}
+.wordcard .know.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+
+/* Writing practice */
+.answer{width:100%;margin-top:14px;padding:16px;border-radius:var(--radius);
+  border:1px solid var(--line);background:var(--card);color:var(--ink);
+  font-family:inherit;font-size:18px;line-height:1.6;outline:none;resize:vertical}
+.answer:focus{border-color:var(--accent)}
+.built{min-height:58px;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;
+  border-bottom:1px solid var(--line);padding:8px 0 14px;margin-bottom:16px}
+.tiles{display:flex;flex-wrap:wrap;gap:8px}
+.tile{background:var(--card);border:1px solid var(--line);color:var(--ink);
+  border-radius:12px;padding:11px 15px;font-size:17px;font-weight:600;cursor:pointer}
+.tile.on{background:var(--accent-soft);border-color:var(--accent)}
+.tile.used{opacity:.35}
+.diff{margin-top:12px;border:1px solid var(--line);border-radius:var(--radius);
+  padding:14px 16px;background:var(--card)}
+.diff-row{display:flex;gap:12px;align-items:flex-start;padding:6px 0}
+.diff-row+.diff-row{border-top:1px solid var(--line)}
+.diff-label{flex:0 0 82px;color:var(--muted);font-size:13.5px;font-weight:650;
+  direction:rtl;text-align:right;padding-top:3px}
+.diff-body{flex:1;font-size:17px;line-height:1.7;font-weight:600}
+.d-miss{color:var(--bad);text-decoration:underline;text-decoration-style:wavy;
+  background:var(--bad-soft);border-radius:5px;padding:0 3px}
+.d-extra{color:var(--muted);text-decoration:line-through;background:var(--line);
+  border-radius:5px;padding:0 3px}
+.good{color:var(--good)}
+.bad{color:var(--bad)}
+h2.section.ar-h{text-align:right;font-size:19px}
